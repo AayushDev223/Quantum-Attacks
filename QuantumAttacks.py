@@ -33,6 +33,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 LOG = HERE / "qa_engine.log"
 STATE = HERE / "qa_status.json"
 
+IS_WIN = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -70,7 +73,15 @@ class _IFACE_LIST(ctypes.Structure):
 
 
 def _wlan_trigger_scan():
-    """Ask the radio for a fresh sweep (WlanScan); ignore errors."""
+    """Ask the radio for a fresh sweep (WlanScan / nmcli rescan); ignore errors."""
+    if not IS_WIN:
+        if not IS_MAC:
+            try:
+                subprocess.run(["nmcli", "dev", "wifi", "rescan"],
+                               capture_output=True, timeout=6)
+            except Exception:
+                pass
+        return
     try:
         wlan = ctypes.windll.wlanapi
     except Exception:
@@ -176,15 +187,225 @@ def _merge_wifi(into, other):
     return into
 
 
+_MAC_AIRPORT = ("/System/Library/PrivateFrameworks/Apple80211.framework/"
+                "Versions/Current/Resources/airport")
+
+
+def _mac_airport(*args, timeout=12):
+    """Run macOS `airport` (not in PATH by default - try the full path too)."""
+    for cmd in (["airport"] + list(args), [_MAC_AIRPORT] + list(args)):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=timeout, errors="ignore")
+            if out.stdout:
+                return out.stdout
+        except Exception:
+            continue
+    return ""
+
+
+def _band_from_freq(freq):
+    try:
+        f = float(freq)
+    except Exception:
+        return ""
+    if f < 3000:
+        return "2.4 GHz"
+    if f < 5900:
+        return "5 GHz"
+    return "6 GHz"
+
+
+def _chan_from_freq(freq):
+    try:
+        f = int(float(freq))
+    except Exception:
+        return None
+    if f == 2484:
+        return 14
+    if f < 3000:
+        return (f - 2407) // 5
+    if f < 5900:
+        return (f - 5000) // 5
+    return None
+
+
+def _parse_nmcli_wifi(out):
+    """nmcli -t -f BSSID,SSID,FREQ,SIGNAL,SECURITY,CHAN dev wifi list"""
+    res = {}
+    for line in out.splitlines():
+        line = line.rstrip("\r\n")
+        if not line.strip():
+            continue
+        parts = [p.replace("\\:", ":").replace("\\\\", "\\")
+                 for p in re.split(r"(?<!\\):", line)]
+        if len(parts) < 6:
+            continue
+        bssid, ssid, freq, sig, sec, chan = parts[:6]
+        if not re.match(r"^[0-9a-fA-F:]{17}$", bssid):
+            continue
+        name = ssid or "(Hidden Network)"
+        try:
+            fsig = float(freq.split()[0])
+        except Exception:
+            fsig = 0
+        try:
+            chan_n = int(chan)
+        except Exception:
+            chan_n = _chan_from_freq(fsig)
+        try:
+            sig_v = int(float(sig))
+        except Exception:
+            sig_v = 0
+        item = res.setdefault(name, {
+            "name": name, "hidden": not bool(ssid), "signal": 0,
+            "auth": sec, "encryption": "", "bssids": [],
+        })
+        item["auth"] = item["auth"] or sec
+        item["bssids"].append({
+            "bssid": bssid.lower(), "signal": sig_v,
+            "band": _band_from_freq(fsig), "channel": chan_n, "radio": "",
+        })
+        item["signal"] = max(item["signal"], sig_v)
+    for v in res.values():
+        v["bssids"].sort(key=lambda b: -b["signal"])
+    return res
+
+
+def _parse_airport_wifi(out):
+    """macOS `airport -s` table."""
+    res = {}
+    for line in out.splitlines():
+        m = re.match(r"^(.*?)\s+([0-9a-fA-F:]{17})\s+(-?\d+)\s+(\d+)", line)
+        if not m:
+            continue
+        name = m.group(1).strip() or "(Hidden Network)"
+        bssid = m.group(2).lower()
+        rssi = int(m.group(3))
+        chan = int(m.group(4))
+        tail = line.split()
+        sec = tail[-1] if tail else ""
+        sig_v = max(0, min(100, 2 * (rssi + 100)))
+        band = "2.4 GHz" if chan <= 14 else ("5 GHz" if chan < 177 else "6 GHz")
+        item = res.setdefault(name, {
+            "name": name, "hidden": name == "(Hidden Network)", "signal": 0,
+            "auth": sec, "encryption": "", "bssids": [],
+        })
+        item["signal"] = max(item["signal"], sig_v)
+        item["bssids"].append({
+            "bssid": bssid, "signal": sig_v, "band": band,
+            "channel": chan, "radio": "",
+        })
+    return res
+
+
+def _parse_iwlist_wifi(out):
+    """Kali/old-style `iwlist <iface> scan` output."""
+    res = {}
+    cur = None
+    cells = []
+    for line in out.splitlines():
+        s = line.strip()
+        m = re.search(r"Address:\s*([0-9a-fA-F:]{17})", s)
+        if s.startswith("Cell ") and m:
+            if cur:
+                cells.append(cur)
+            cur = {"bssid": m.group(1).lower(), "signal": 0, "band": "",
+                   "channel": None, "radio": "", "name": "", "auth": ""}
+            continue
+        if cur is None:
+            continue
+        if s.startswith("ESSID:"):
+            cur["name"] = s.split(":", 1)[1].strip().strip('"')
+        elif s.startswith("Channel:"):
+            try:
+                cur["channel"] = int(s.split(":", 1)[1].strip())
+            except Exception:
+                pass
+        elif s.startswith("Frequency:"):
+            fm = re.search(r"([0-9.]+)\s*GHz", s)
+            if fm:
+                cur["band"] = _band_from_freq(float(fm.group(1)) * 1000)
+                if cur["channel"] is None:
+                    cur["channel"] = _chan_from_freq(float(fm.group(1)) * 1000)
+        elif "Signal level=" in s:
+            sm = re.search(r"Signal level[=:]\s*(-?\d+)", s)
+            if sm:
+                try:
+                    cur["signal"] = max(0, min(100, 2 * (int(sm.group(1)) + 100)))
+                except Exception:
+                    pass
+        elif "Encryption key:on" in s:
+            cur["auth"] = cur["auth"] or "WPA/WPA2"
+        elif "WPA2" in s:
+            cur["auth"] = "WPA2"
+        elif "WPA3" in s:
+            cur["auth"] = "WPA3"
+        elif "WEP" in s and not cur["auth"]:
+            cur["auth"] = "WEP"
+    if cur:
+        cells.append(cur)
+    for c in cells:
+        name = c["name"] or "(Hidden Network)"
+        item = res.setdefault(name, {
+            "name": name, "hidden": not c["name"], "signal": 0,
+            "auth": c["auth"], "encryption": "", "bssids": [],
+        })
+        item["signal"] = max(item["signal"], c["signal"])
+        item["bssids"].append({
+            "bssid": c["bssid"], "signal": c["signal"], "band": c["band"],
+            "channel": c["channel"], "radio": "",
+        })
+    for v in res.values():
+        v["bssids"].sort(key=lambda b: -b["signal"])
+    return res
+
+
+def _linux_wifi_iface():
+    try:
+        out = subprocess.run(["iw", "dev"], capture_output=True, text=True,
+                             timeout=5, errors="ignore").stdout
+        m = re.search(r"Interface\s+(\S+)", out)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    wifi = connected_wifi()
+    return wifi.get("name") or ""
+
+
 def _netsh_pass():
+    if IS_WIN:
+        try:
+            out = subprocess.run(
+                ["netsh", "wlan", "show", "networks", "mode=bssid"],
+                capture_output=True, text=True, timeout=15, errors="ignore"
+            ).stdout
+        except Exception:
+            out = ""
+        return _parse_wifi_deep(out)
+    if IS_MAC:
+        return _parse_airport_wifi(_mac_airport("-s", timeout=15))
     try:
         out = subprocess.run(
-            ["netsh", "wlan", "show", "networks", "mode=bssid"],
-            capture_output=True, text=True, timeout=15, errors="ignore"
-        ).stdout
+            ["nmcli", "-t", "-f", "BSSID,SSID,FREQ,SIGNAL,SECURITY,CHAN",
+             "dev", "wifi", "list", "--rescan", "no"],
+            capture_output=True, text=True, timeout=20, errors="ignore").stdout
+        res = _parse_nmcli_wifi(out)
+        if res:
+            return res
     except Exception:
-        out = ""
-    return _parse_wifi_deep(out)
+        pass
+    iface = _linux_wifi_iface()
+    if iface:
+        try:
+            out = subprocess.run(["iwlist", iface, "scan"],
+                                 capture_output=True, text=True, timeout=15,
+                                 errors="ignore").stdout
+            return _parse_iwlist_wifi(out)
+        except Exception:
+            pass
+    return {}
 
 
 def scan_wifi_deep(passes=2, gap=0.9):
@@ -202,8 +423,80 @@ def scan_wifi_deep(passes=2, gap=0.9):
     return items
 
 
+def _connected_wifi_posix():
+    """Linux (nmcli / iw) and macOS (airport) connected Wi-Fi details."""
+    if not IS_MAC:
+        try:
+            out = subprocess.run(
+                ["nmcli", "-t", "-f", "IN-USE,SSID,BSSID,FREQ,SIGNAL,SECURITY,DEVICE",
+                 "dev", "wifi", "list", "--rescan", "no"],
+                capture_output=True, text=True, timeout=8, errors="ignore").stdout
+            for line in out.splitlines():
+                parts = [p.replace("\\:", ":") for p in
+                         re.split(r"(?<!\\):", line)]
+                if len(parts) < 7 or parts[0].strip() not in ("*", "yes"):
+                    continue
+                _u, ssid, bssid, freq, sig, sec, dev = parts[:7]
+                try:
+                    fsig = float(freq.split()[0])
+                except Exception:
+                    fsig = 0
+                ch = _chan_from_freq(fsig)
+                return {
+                    "state": "connected", "ssid": ssid,
+                    "bssid": bssid.lower(), "band": _band_from_freq(fsig),
+                    "channel": str(ch or ""), "auth": sec, "cipher": "",
+                    "signal": sig, "name": dev, "guid": "", "rx": "",
+                    "tx": "", "rssi": "",
+                }
+        except Exception:
+            pass
+        try:
+            iface = _linux_wifi_iface()
+            out = subprocess.run(["iw", "dev", iface, "link"],
+                                 capture_output=True, text=True, timeout=5,
+                                 errors="ignore").stdout
+            sm = re.search(r"SSID:\s*(.+)", out)
+            if sm:
+                return {"state": "connected", "ssid": sm.group(1).strip(),
+                        "bssid": "", "band": "", "channel": "", "auth": "",
+                        "cipher": "", "signal": "", "name": iface, "guid": "",
+                        "rx": "", "tx": "", "rssi": ""}
+        except Exception:
+            pass
+        return {}
+    # macOS
+    out = _mac_airport("-I", timeout=8)
+    kv = {}
+    for line in out.splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            kv[k.strip().lower()] = v.strip()
+    if kv.get("state", "").lower() != "running":
+        return {}
+    name = ""
+    try:
+        nout = subprocess.run(["networksetup", "-listallhardwareports"],
+                              capture_output=True, text=True, timeout=5,
+                              errors="ignore").stdout
+        m = re.search(r"Wi-Fi[\s\S]{0,80}?Device:\s*(\S+)", nout)
+        if m:
+            name = m.group(1)
+    except Exception:
+        pass
+    return {
+        "state": "connected", "ssid": kv.get("ssid", ""),
+        "bssid": kv.get("bssid", "").lower(), "band": "",
+        "channel": kv.get("channel", "").split(",")[0], "auth": "",
+        "cipher": "", "signal": "", "name": name, "guid": "",
+        "rx": "", "tx": "", "rssi": kv.get("agrctlrssi", ""),
+    }
+
+
 def connected_wifi():
     """Details of the currently connected wireless network (incl. adapter name/GUID)."""
+    if not IS_WIN:
+        return _connected_wifi_posix()
     out = ""
     try:
         out = subprocess.run(["netsh", "wlan", "show", "interfaces"],
@@ -314,6 +607,26 @@ def _resolve_names(ips, timeout=0.9):
 def _ipv6_neighbors():
     """MAC (lowercase, colon form) -> list of IPv6 addresses from the neighbour table."""
     out = ""
+    if not IS_WIN:
+        cmd = ["ndp", "-an"] if IS_MAC else ["ip", "-6", "neigh", "show"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=8, errors="ignore").stdout
+        except Exception:
+            return {}
+        # Linux: `fe80::... dev wlan0 lladdr aa:bb:.. STALE`   macOS: same shape
+        table = {}
+        for line in out.splitlines():
+            m = re.search(r"([0-9a-fA-F:]+)\s+.*?lladdr\s+([0-9a-fA-F:]{17})", line)
+            if not m:
+                continue
+            addr, mac = m.group(1).lower(), m.group(2).lower()
+            if addr.startswith("ff") or addr.startswith("fe80"):
+                pass
+            lst = table.setdefault(mac, [])
+            if addr not in lst:
+                lst.append(addr)
+        return table
     try:
         out = subprocess.run(["netsh", "interface", "ipv6", "show", "neighbors"],
                              capture_output=True, text=True, timeout=8,
@@ -369,8 +682,9 @@ def mac_vendor(mac):
     return _OUI.get(mac[:8].lower(), "")
 
 
-_PORTS = [21, 22, 23, 53, 80, 135, 139, 443, 445, 554, 631, 1900,
-          3389, 5000, 5357, 7681, 8000, 8080, 8443, 9100]
+_PORTS = [21, 22, 23, 53, 80, 81, 111, 135, 139, 161, 443, 445, 515, 554,
+          631, 1883, 1900, 2049, 3000, 3389, 5000, 5357, 5432, 6379, 7547,
+          7681, 8000, 8080, 8081, 8443, 8883, 9100, 62078]
 
 
 def _port_scan_many(ips, ports, timeout=0.4, max_workers=128):
@@ -483,6 +797,24 @@ def _ssdp_scan(timeout=1.2):
 def _arp_cache():
     """Existing ARP cache entries: ip -> mac (catches hosts that skip the sweep)."""
     res = {}
+    if not IS_WIN:
+        cmd = ["arp", "-an"] if IS_MAC else ["ip", "neigh", "show"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=8, errors="ignore").stdout
+        except Exception:
+            return res
+        if IS_MAC:
+            for line in out.splitlines():
+                m = re.search(r"\((\d{1,3}(?:\.\d{1,3}){3})\)\s+at\s+([0-9a-fA-F:]{17})", line)
+                if m:
+                    res[m.group(1)] = m.group(2).lower()
+            return res
+        for line in out.splitlines():
+            m = re.search(r"^(\d{1,3}(?:\.\d{1,3}){3})\b.*?\s([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})", line)
+            if m:
+                res[m.group(1)] = m.group(2).lower()
+        return res
     try:
         out = subprocess.run(["arp", "-a"], capture_output=True, text=True,
                              timeout=8, errors="ignore").stdout
@@ -500,10 +832,23 @@ def _arp_cache():
 
 
 def _is_admin():
+    if not IS_WIN:
+        try:
+            return os.geteuid() == 0
+        except Exception:
+            return False
     try:
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
         return False
+
+
+def _ping_cmd(host, v6=False):
+    if IS_WIN:
+        return ["ping", "-6" if v6 else "-4", "-n", "1", "-w", "600", host]
+    if IS_MAC:
+        return ["ping", "-6" if v6 else "-4", "-c", "1", "-W", "1000", host]
+    return ["ping", "-6" if v6 else "-4", "-c", "1", "-W", "1", host]
 
 
 def _gw_mac(iface, gw, tries=2, timeout=1.3):
@@ -521,7 +866,7 @@ def _gw_mac(iface, gw, tries=2, timeout=1.3):
     if mac:
         return mac
     try:
-        subprocess.run(["ping", "-n", "1", "-w", "600", str(gw)],
+        subprocess.run(_ping_cmd(str(gw)),
                        capture_output=True, timeout=4, errors="ignore")
     except Exception:
         pass
@@ -531,7 +876,7 @@ def _gw_mac(iface, gw, tries=2, timeout=1.3):
 def _v6_poke():
     """Ping the IPv6 all-nodes multicast so neighbours answer, then refresh table."""
     try:
-        subprocess.run(["ping", "-6", "-n", "1", "-w", "600", "ff02::1"],
+        subprocess.run(_ping_cmd("ff02::1", v6=True),
                        capture_output=True, timeout=6, errors="ignore")
     except Exception:
         pass
@@ -571,6 +916,166 @@ def _http_banner(ip, port=80, timeout=0.8):
                 pass
 
 
+_PORT_NAMES = {
+    21: "ftp", 22: "ssh", 23: "telnet", 53: "dns", 80: "http", 81: "http",
+    111: "rpcbind", 135: "msrpc", 139: "netbios", 161: "snmp", 443: "https",
+    445: "smb", 515: "printer", 554: "rtsp", 631: "ipp", 1883: "mqtt",
+    1900: "upnp", 2049: "nfs", 3000: "http-dev", 3389: "rdp", 5000: "upnp",
+    5357: "wsd", 5432: "postgres", 6379: "redis", 7547: "cwmp", 7681: "ttyd",
+    8000: "http-alt", 8080: "http-alt", 8081: "http-alt", 8443: "https-alt",
+    8883: "mqtt-tls", 9100: "printer-raw", 62078: "iphone-sync",
+}
+
+_RISKY_PORTS = {
+    21: "FTP open", 23: "Telnet open", 161: "SNMP exposed", 445: "SMB exposed",
+    554: "RTSP camera stream", 1883: "MQTT broker open", 3389: "RDP exposed",
+    5432: "PostgreSQL exposed", 6379: "Redis exposed", 7547: "TR-069 admin",
+    7681: "ttyd web shell", 9100: "raw printer port",
+}
+
+
+def _tls_banner(ip, port=443, timeout=0.9):
+    try:
+        ctx = ssl._create_unverified_context()
+        raw = socket.create_connection((ip, port), timeout=timeout)
+        try:
+            with ctx.wrap_socket(raw, server_hostname=None) as ss:
+                ss.settimeout(timeout)
+                ss.sendall(("HEAD / HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" % ip).encode())
+                data = ss.recv(2048).decode("utf-8", errors="ignore")
+            for ln in data.split("\r\n"):
+                if ln.lower().startswith("server:"):
+                    return ln.split(":", 1)[1].strip()
+        finally:
+            try:
+                raw.close()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return ""
+
+
+def _tcp_banner(ip, port, timeout=0.6):
+    """Short text banner from a plain TCP service (ssh, ftp, smtp, telnet...)."""
+    try:
+        s = socket.create_connection((ip, port), timeout=timeout)
+        s.settimeout(timeout)
+        try:
+            if port == 6379:
+                s.sendall(b"PING\r\n")
+            d = s.recv(160)
+            return d.decode("utf-8", errors="ignore").strip().replace("\r", " ").replace("\n", " ")[:60]
+        finally:
+            s.close()
+    except Exception:
+        return ""
+
+
+def _identify_services(ip, ports):
+    """Ports -> short human strings, e.g. '22 ssh(OpenSSH_9.6)', '80 http(nopenresty)'."""
+    out = []
+    for p in ports[:14]:
+        label = _PORT_NAMES.get(p, "")
+        detail = ""
+        try:
+            if p in (80, 8080, 8000, 8081, 81):
+                detail = _http_banner(ip, p) or ""
+            elif p in (443, 8443):
+                detail = _tls_banner(ip, p) or ""
+            elif p in (21, 22, 23, 25, 110, 143, 587):
+                detail = _tcp_banner(ip, p) or ""
+        except Exception:
+            pass
+        if label:
+            out.append(("%d %s%s" % (p, label, "(" + detail[:28] + ")" if detail else "")))
+        else:
+            out.append("%d%s" % (p, "(" + detail[:28] + ")" if detail else ""))
+    return out
+
+
+def _device_kind(h):
+    """Guess what a LAN host is from name / vendor / model / ports."""
+    name = (str(h.get("name") or "") + " " + str(h.get("model") or "")).lower()
+    vendor = str(h.get("vendor") or "").lower()
+    ports = set(h.get("ports") or [])
+    if h.get("label") == "Gateway":
+        return "router / gateway"
+    if 9100 in ports and 631 in ports:
+        return "printer"
+    if 554 in ports or "camera" in name:
+        return "camera / nvr"
+    if 3389 in ports or 445 in ports:
+        return "windows pc"
+    if 22 in ports and (62078 in ports or "iphone" in name):
+        return "mac / linux host"
+    if "iphone" in name or "ipad" in name:
+        return "apple mobile"
+    if "android" in name or "phone" in name:
+        return "android phone"
+    if "tv" in name or "chromecast" in vendor or "roku" in name:
+        return "smart tv / cast"
+    if "raspberry" in vendor:
+        return "raspberry pi"
+    if "amazon" in vendor or "echo" in name:
+        return "smart speaker"
+    if "google" in vendor:
+        return "android / google device"
+    if "apple" in vendor:
+        return "apple device"
+    if ports & {80, 443, 8080, 8443}:
+        return "web device"
+    if ports & {1883, 1900, 5357, 5000}:
+        return "iot device"
+    return "lan host"
+
+
+def _exposed_findings(h):
+    """Notable exposure findings for a LAN host (for the ATTENTION line)."""
+    out = []
+    for p in h.get("ports") or []:
+        if p in _RISKY_PORTS:
+            out.append(_RISKY_PORTS[p])
+    if h.get("vendor") == "randomised":
+        out.append("randomised MAC")
+    return out
+
+
+def _public_ip(timeout=2.5):
+    try:
+        import urllib.request
+        with urllib.request.urlopen("http://api.ipify.org", timeout=timeout) as r:
+            return r.read().decode("ascii", "ignore").strip()
+    except Exception:
+        return ""
+
+
+def geo_locate(ip, timeout=2.2):
+    """Public IP -> 'City, Country · ISP' (ip-api.com, no key). LAN IPs: ''."""
+    if not ip:
+        return ""
+    try:
+        ipa = ipaddress.ip_address(str(ip))
+        if ipa.is_private or ipa.is_loopback or ipa.is_link_local or ipa.is_multicast:
+            return ""
+    except Exception:
+        return ""
+    try:
+        import urllib.request
+        url = ("http://ip-api.com/json/%s?fields=status,country,regionName,city,isp,org"
+               % str(ip))
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8", "ignore"))
+        if d.get("status") != "success":
+            return ""
+        parts = [x for x in (d.get("city"), d.get("regionName"), d.get("country")) if x]
+        line = ", ".join(parts[:2]) + (", " + parts[2] if len(parts) > 2 else "")
+        isp = d.get("isp") or d.get("org") or ""
+        return (line + (" · " + isp if isp else "")).strip(" ·")
+    except Exception:
+        return ""
+
+
 def deep_scan_local():
     """
     Deep scan of the local segment:
@@ -579,7 +1084,8 @@ def deep_scan_local():
       SSDP/UPnP friendly names + model
       IPv6 all-nodes poke + neighbour addresses per MAC
       TCP connect probe on common ports
-      HTTP Server banner on web ports
+      HTTP / TLS / TCP banner grab + service identification
+      device-kind guess + exposure findings
     """
     out = {"hosts": [], "gateway": None, "prefix": None, "my_v6": None}
     try:
@@ -639,10 +1145,21 @@ def deep_scan_local():
                 h["name"] = s["name"]
             h["model"] = s.get("model", "")
         h["ports"] = ports.get(h["ip"], [])
-        # quick HTTP Server banner where a web port is open
+        # HTTP / TLS / TCP banner where a port is open
         web = next((p for p in h["ports"] if p in (80, 8080, 8000, 443, 8443)), None)
         if web and h["ip"] != myip:
             h["server"] = _http_banner(h["ip"], web)
+        h["services"] = _identify_services(h["ip"], h["ports"]) if h["ports"] and h["ip"] != myip else []
+        h["kind"] = _device_kind(h)
+        h["exposed"] = _exposed_findings(h) if h["ip"] != myip else []
+    # public egress identity (used for the location / ISP summary line)
+    try:
+        pub = _public_ip()
+        if pub:
+            out["public_ip"] = pub
+            out["geo"] = geo_locate(pub)
+    except Exception:
+        pass
     out["hosts"] = hosts
     return out
 
@@ -743,6 +1260,13 @@ def detect_network():
                 break
     names = _resolve_names([gw], 0.7)
     res["name"] = names.get(gw)
+    try:
+        pub = _public_ip(1.8)
+        if pub:
+            res["public_ip"] = pub
+            res["geo"] = geo_locate(pub, 1.8)
+    except Exception:
+        pass
     return res
 
 
@@ -2284,6 +2808,9 @@ FIELD_W = 26
 
 
 def enable_vt():
+    if not IS_WIN:
+        _posix_tty()
+        return
     try:
         k = ctypes.windll.kernel32
         h = k.GetStdHandle(-11)
@@ -2326,9 +2853,74 @@ if os.name == "nt":
                 return None
             time.sleep(0.008)
 else:
+    import tty
+    import termios
+    import select as _select
+
+    _tty_old = None
+
+    def _posix_tty():
+        global _tty_old
+        try:
+            fd = sys.stdin.fileno()
+            if not os.isatty(fd):
+                return
+            _tty_old = termios.tcgetattr(fd)
+            tty.setraw(fd)
+        except Exception:
+            _tty_old = None
+
+    def _posix_tty_restore():
+        global _tty_old
+        try:
+            if _tty_old is not None:
+                termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, _tty_old)
+                _tty_old = None
+        except Exception:
+            pass
+
     def wait_key(ms):
-        time.sleep(ms / 1000.0)
-        return None
+        try:
+            fd = sys.stdin.fileno()
+        except Exception:
+            time.sleep(ms / 1000.0)
+            return None
+        try:
+            r, _, _ = _select.select([fd], [], [], ms / 1000.0)
+        except Exception:
+            time.sleep(ms / 1000.0)
+            return None
+        if not r:
+            return None
+        try:
+            b = os.read(fd, 1)
+        except Exception:
+            return None
+        if not b:
+            return None
+        ch = b.decode("utf-8", errors="ignore")
+        if ch == "\x1b":
+            seq = b""
+            try:
+                if _select.select([fd], [], [], 0.02)[0]:
+                    seq = os.read(fd, 2)
+            except Exception:
+                seq = b""
+            if seq[:1] == b"[":
+                return {"A": "up", "B": "down", "C": "right",
+                        "D": "left"}.get(seq[1:2].decode(errors="ignore"), "none")
+            return "esc"
+        if ch in ("\r", "\n"):
+            return "enter"
+        if ch in ("\x08", "\x7f"):
+            return "backspace"
+        if ch == "\t":
+            return "tab"
+        if ch == "\x03":
+            return "ctrlc"
+        if ch.isprintable():
+            return ("char", ch)
+        return "none"
 
 
 def _gw_target(family):
@@ -3117,6 +3709,10 @@ def detected_lines(app, width):
         if n.get("vpn"):
             out.append("  " + Y + "vpn   " + RST + Y + str(n["vpn"]) +
                        " active - outbound traffic exits the tunnel, disconnect it for full impact" + RST)
+        if n.get("public_ip"):
+            geo = n.get("geo") or ""
+            out.append("  " + DIM + "pub   " + RST + W + str(n["public_ip"]) + RST +
+                       (DIM + "  ·  " + RST + W + geo + RST if geo else ""))
         return out
     if app.net_state == "fail":
         return ["  " + DIM + "◇ NET  none detected — enter address manually   [R]" + RST]
@@ -3367,6 +3963,14 @@ def render_detail(app, width, max_dev=8):
         L.append("  " + DIM + "OPEN PORTS  " + RST + (Y + " ".join(map(str, pts)) + RST if pts else DIM + "none found" + RST))
         if h.get("server"):
             L.append("  " + DIM + "HTTP SERVER " + RST + W + str(h["server"]) + RST)
+        if h.get("kind"):
+            L.append("  " + DIM + "DEVICE KIND " + RST + W + str(h["kind"]) + RST)
+        svcs = h.get("services") or []
+        if svcs:
+            L.append("  " + DIM + "SERVICES    " + RST + W + " · ".join(svcs[:4]) + RST)
+        exp = h.get("exposed") or []
+        if exp:
+            L.append("  " + DIM + "ATTENTION   " + RST + Y + " · ".join(exp[:4]) + RST)
         L.append("")
         L.append("  " + DIM + "ATTACK TARGET  " + RST + Y + str(h.get("ip", "")) + RST +
                  DIM + "  ·  " + RST + W + ATK_NAME[app.attack] + " " + KIND_NAME["website"] + RST)
@@ -3745,6 +4349,8 @@ def main():
         try:
             app.shutdown()
         finally:
+            if not IS_WIN and "_posix_tty_restore" in globals():
+                _posix_tty_restore()
             sys.stdout.write("\x1b[?25h\x1b[?1049l\x1b[0m")
             sys.stdout.flush()
 

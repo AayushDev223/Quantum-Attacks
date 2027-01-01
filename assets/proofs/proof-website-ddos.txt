@@ -1,0 +1,16 @@
+================================================================
+RUN 2 - website DDoS: medium, 6 s, target 1.1.1.1:80 (own test target)
+================================================================
+start -> {'ok': True}
+stats  -> {"packets": 2862, "requests": 10001, "devices": 0, "victims": 0, "conns": 0, "pps": 3391, "peak": 6654}
+  15:45:05  connected — resolving target
+  15:45:05  reachable ports: 80
+  15:45:06  service ports enumerated
+  15:45:07  opening connections
+  15:45:08  DDoS active — multi-vector flood
+  15:45:08  ports http:80 tls:-
+  15:45:08  vectors: http x6/288conns · pipeline 3 · slowloris 40 · rudy 40 · syn x3 · raw-udp x2
+  15:45:08  pressure sustained
+  15:45:11  duration reached — auto stop
+  15:45:12  connections closed
+

@@ -1,0 +1,30 @@
+Quantum Attacks - proof capture
+captured: 2027-01-01 15:44:56
+host: Windows 11 x64, Python 3.11.9, scapy 2.8.0
+
+================================================================
+RUN 1 - reconnaissance: detect_network() + deep_scan_local()
+================================================================
+detect_network(): 0.99s
+  ok                 True
+  ssid               Example_WiFi
+  gateway            192.0.2.1
+  gateway_v6         fe80::21a:2bff:fe3c:4d5e
+  gateway_v6_global  2001:db8:acad:1::1
+  subnet             192.0.2.0/24
+  name               edge-router
+  public_ip          203.0.113.77
+  geo                Sample City, Exampleland · Example ISP
+  vpn                None
+  wifi adapter       Wi-Fi 2 | 5 GHz | ch 40 | WPA2-Personal | signal 86%
+
+deep_scan_local(): 7.38s   hosts=4   public=203.0.113.77  Sample City, Exampleland · Example ISP
+  192.0.2.1   edge-router               -              router / gateway   ports=[443]
+                services: 443 https
+                ipv6    : 2001:db8:acad:1::1, fe80::21a:2bff:fe3c:4d5e
+  192.0.2.2   -                  -              lan host           ports=[]
+  192.0.2.4   -                  randomised     lan host           ports=[]
+                exposed : randomised MAC
+  192.0.2.5   -                  randomised     lan host           ports=[]
+                exposed : randomised MAC
+

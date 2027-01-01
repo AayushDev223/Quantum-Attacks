@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="350" viewBox="0 0 900 350">
+<rect width="100%" height="100%" rx="10" fill="#121214"/>
+<rect width="100%" height="30" rx="10" fill="#1b1b1f"/>
+<rect y="20" width="100%" height="10" fill="#1b1b1f"/>
+<circle cx="18" cy="15" r="5" fill="#ff5f57"/>
+<circle cx="36" cy="15" r="5" fill="#febc2e"/>
+<circle cx="54" cy="15" r="5" fill="#28c840"/>
+<text x="450" y="19" fill="#9b9ba3" font-family="'Cascadia Mono','JetBrains Mono','Fira Code',Consolas,'DejaVu Sans Mono',monospace" font-size="11" text-anchor="middle">Quantum Attacks — host dossier</text>
+
+<tspan x="20.0" y="84" fill="#e8e8e6">                                         </tspan><tspan x="372.6" y="84" fill="rgb(255,45,45)" font-weight="700">SELECTION PROFILE</tspan>
+<tspan x="20.0" y="104" fill="#e8e8e6">                                            </tspan><tspan x="398.4" y="104" fill="rgb(255,196,0)">HOST DOSSIER</tspan>
+<tspan x="20.0" y="124" fill="#e8e8e6">  </tspan><tspan x="37.2" y="124" fill="rgb(120,120,132)">────────────────────────────────────────────────────────────────────────────────────────────────</tspan>
+<tspan x="20.0" y="144" fill="#e8e8e6">  </tspan><tspan x="37.2" y="144" fill="rgb(120,120,132)">ADDRESS     </tspan><tspan x="140.4" y="144" fill="rgb(255,196,0)" font-weight="700">10.0.0.31</tspan><tspan x="217.8" y="144" fill="rgb(120,120,132)">   </tspan><tspan x="243.6" y="144" fill="rgb(240,240,238)">LAN Host</tspan>
+<tspan x="20.0" y="164" fill="#e8e8e6">  </tspan><tspan x="37.2" y="164" fill="rgb(120,120,132)">MAC         </tspan><tspan x="140.4" y="164" fill="rgb(240,240,238)">b8:27:eb:01:02:03</tspan><tspan x="286.6" y="164" fill="rgb(120,120,132)">   vendor </tspan><tspan x="372.6" y="164" fill="rgb(240,240,238)">Raspberry Pi</tspan>
+<tspan x="20.0" y="184" fill="#e8e8e6">  </tspan><tspan x="37.2" y="184" fill="rgb(120,120,132)">NAME        </tspan><tspan x="140.4" y="184" fill="rgb(240,240,238)">pi-hole</tspan>
+<tspan x="20.0" y="204" fill="#e8e8e6">  </tspan><tspan x="37.2" y="204" fill="rgb(120,120,132)">IPV6        </tspan><tspan x="140.4" y="204" fill="rgb(240,240,238)">—</tspan>
+<tspan x="20.0" y="224" fill="#e8e8e6">  </tspan><tspan x="37.2" y="224" fill="rgb(120,120,132)">OPEN PORTS  </tspan><tspan x="140.4" y="224" fill="rgb(255,196,0)">22 53 80</tspan>
+
+<tspan x="20.0" y="264" fill="#e8e8e6">  </tspan><tspan x="37.2" y="264" fill="rgb(120,120,132)">ATTACK TARGET  </tspan><tspan x="166.2" y="264" fill="rgb(255,196,0)">10.0.0.31</tspan><tspan x="243.6" y="264" fill="rgb(120,120,132)">  ·  </tspan><tspan x="286.6" y="264" fill="rgb(240,240,238)">DDoS WEBSITE</tspan>
+
+<rect x="312.4" y="290" width="275.2" height="19" fill="rgb(255,196,0)"/>
+<tspan x="20.0" y="304" fill="#e8e8e6">                                  </tspan><tspan x="312.4" y="304" fill="#0a0a0b"> [ Enter to Start DDoS Attack ] </tspan>
+<tspan x="20.0" y="324" fill="#e8e8e6">  </tspan><tspan x="37.2" y="324" fill="rgb(120,120,132)">ENTER start   ·   ESC back</tspan>
+</svg>

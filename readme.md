@@ -1,166 +1,151 @@
-# Quantum Attacks — Console Edition
+# ⚡ Quantum Attacks — Console Edition
 
-A single-file, full-screen terminal stress console for your own LAN and the sites you own or are authorised to test. One Python file (`QuantumAttacks.py`) contains recon (network auto-detect, deep Wi-Fi scan, deep LAN/device scan), the attack engine (Wi-Fi ARP/NDP poison, DHCP/storm, multi-vector web flood), and the arrow-key terminal UI.
+**A single-file, full-screen terminal stress console + deep Wi-Fi/LAN recon kit.**
+One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi survey, a deep LAN device discovery engine (names, vendors, device kinds, services, exposures, IPv6), an ARP/NDP hijack + multi-vector flood engine, and an arrow-key terminal UI.
 
-| | |
+[![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS%20·%20Termux-4c9aff)](#-supported-devices)
+[![License](https://img.shields.io/badge/license-MIT-3ddc84)](LICENSE)
+[![Version](https://img.shields.io/badge/version-2.0-ff2d2d)](#)
+[![Scapy](https://img.shields.io/badge/scapy-2.x-ff69b4)](https://scapy.net/)
+
+> **Authorised testing only.** Use it on networks and devices you own or have
+> written permission to test. See [Intended use](#-intended-use).
+
+---
+
+## 📸 Screenshots
+
+| Setup — target picker | Wi-Fi network profile |
 |---|---|
-| **Platform** | Windows 10 / 11 (x64, ARM64) |
-| **Runtime** | Python 3.9+ · scapy 2.x · Npcap · Administrator |
-| **Entry point** | `Quantum Attacks.bat` or `python QuantumAttacks.py` |
-| **Mode** | Keyboard-driven full-screen console (no window chrome, no mouse) |
+| ![setup](assets/screenshots/01-setup.svg) | ![wifi profile](assets/screenshots/02-wifi-profile.svg) |
 
-> Banner shows **v2.0**, `--help` header shows **v1.2** — cosmetic mismatch in the same build.
-
----
-
-## 1. Repository layout
-
-| File | What it is |
+| Host dossier | Live operations |
 |---|---|
-| `QuantumAttacks.py` | The whole tool — recon + engine + console UI (single file) |
-| `Quantum Attacks.bat` | One-click launcher (`python QuantumAttacks.py`, pauses on error) |
-| `requirements.txt` | pip dependencies (`scapy`) |
-| `readme.md` | This document |
-| `LICENSE` | MIT License |
-| `.gitignore` | excludes runtime output, caches, editor junk |
+| ![host dossier](assets/screenshots/03-host-dossier.svg) | ![operations](assets/screenshots/05-attack-ops.svg) |
 
-Created at runtime next to the script (git-ignored): `qa_engine.log` (append-only engine log), `qa_status.json` (state snapshot), `__pycache__/`.
+> SVGs are generated from the real `render_*()` functions — `python tools/make_screenshots.py`.
 
 ---
 
-## 2. Supported devices
+## ✨ Features
 
-| Device / OS | Live console | `--help` / `--demo` | Notes |
-|---|---|---|---|
-| Windows 11 x64 | ✅ full | ✅ | Primary target |
-| Windows 11 ARM64 | ✅ full | ✅ | Use native ARM64 Python + ARM64 Npcap installer |
-| Windows 10 x64 (1809+) | ✅ full | ✅ | Windows Terminal recommended; VT mode is enabled by the script |
-| Windows 10/11 x86 (32-bit) | ⚠️ untested | ✅ | 64-bit Python + Npcap recommended |
-| Windows Server 2016+ | ⚠️ expected, untested | ✅ | Needs Desktop Experience / console |
-| WSL2 (Ubuntu etc.) | ❌ | ✅ (after `pip install scapy`) | Live console needs Windows APIs — not available in WSL |
-| Linux desktop | ❌ | ✅ (after `pip install scapy`) | Needs `wlanapi`, `netsh`, `msvcrt` — Windows-only |
-| macOS | ❌ | ✅ (after `pip install scapy`) | Same reason |
-| Android (Termux) | ❌ | ✅ (after `pip install scapy`) | Same reason |
+### 🔍 Deep Wi-Fi & LAN reconnaissance
+- Connected network auto-detect: SSID, gateway IPv4, gateway IPv6 (link-local + global), subnet, gateway name, public IP **+ geo/ISP** (`City, Country · ISP`)
+- VPN / tunnel detection (Cloudflare WARP, WireGuard…) shown in the header
+- Full Wi-Fi survey: every SSID around you with BSSID, band, channel, radio type, auth/encryption, signal, hidden networks
+- Deep LAN scan:
+  - ARP sweep + ARP-cache merge → every host on the segment
+  - reverse DNS / NetBIOS names, SSDP/UPnP friendly name + model
+  - MAC vendor lookup + randomised-MAC detection
+  - **device-kind guess** (router/gateway, phone, smart TV, printer, camera, IoT, Windows PC, Apple device…)
+  - TCP port scan over 33 common service ports
+  - **service fingerprints** — HTTP/TLS Server banner, SSH/FTP/Redis banners (`22 ssh(OpenSSH_9.6)`, `443 https(nginx)`)
+  - **exposure findings** — Telnet, open SMB, RDP, SNMP, MQTT, Redis, PostgreSQL, raw printer ports, TR-069 admin, ttyd web shell
+  - IPv6 addresses per device (from the neighbour table)
+- Paste a **link** or an **IP/hostname** as the website target — URL is parsed, DNS-resolved, port auto-detected
 
-**Why only Windows?** The live console uses `msvcrt` for non-blocking keyboard input, `wlanapi.dll` + `netsh` for Wi-Fi scanning, `kernel32` console modes for ANSI/VT and raw input, and Npcap for raw Ethernet frames. None of those exist on other platforms.
+### 💥 Stress engine
+- **Wi-Fi:** dual-family (ARP + IPv6 NDP) neighbour hijack, forced disconnects, DHCP pool starvation,
+  broadcast storm, per-device poison, gateway floods (UDP/53, TCP/443, raw spoofed SYN, raw spoofed UDP),
+  restore-on-stop
+- **Website:** HTTP/1.1 pipelined request flood, slowloris, RUDY, TLS-hello flood, TLS-request flood,
+  TLS-slow handshake drip, raw spoofed SYN flood, **raw spoofed UDP flood** (random src IP / dport / payload)
+- **Scale profiles:** Low · Medium · High · Insane — up to 16 HTTP workers × 120 conns, 140 slowloris, 140 RUDY, 32 TLS-req, 14 TLS-hello, 8 raw-SYN × 60, 5 raw-UDP × 60
+- Auto-stop after duration, restore frames on stop, emergency stop (`ESC`), zero leftover threads
+- Binds flood sockets to the physical Wi-Fi adapter so a running VPN/tunnel can't eat the attack
 
----
-
-## 3. Requirements
-
-### 3.1 System
-
-| Item | Requirement |
-|---|---|
-| OS | Windows 10 version 1809 or newer, or Windows 11 (x64 or ARM64) |
-| CPU | 64-bit, 2+ cores |
-| RAM | 2 GB free |
-| Disk | ~50 MB + logs |
-| Network | Wi-Fi adapter connected to the LAN being tested (Wi-Fi mode); any route to the target (Website mode) |
-| Terminal | Console window at least **100 × 34** characters (works down to 60 cols; lists truncate), UTF-8 capable font (Cascadia Mono / Consolas) |
-| Privileges | **Administrator** — Npcap raw-packet access and WLAN scan |
-
-### 3.2 Software
-
-| Component | Version | Install from | Notes |
-|---|---|---|---|
-| Python | 3.9+ (tested on 3.11.9) | python.org or `winget` | ARM64 devices: native ARM64 installer |
-| pip | bundled with Python | — | `py -3 -m pip --version` |
-| **scapy** | ≥ 2.5, < 3 (tested 2.8.0) | pip (`requirements.txt`) | Pure Python, no sub-dependencies |
-| **Npcap** | latest 1.7x | https://npcap.com/#download | Packet driver for raw frames. Tick **"Install Npcap in WinPcap API-compatible Mode"**, keep **"Restrict Npcap driver's access to Administrators only"** checked |
-| Windows features | WLAN AutoConfig (`wlansvc`) running; Location services ON (Windows 11 needs it for Wi-Fi scan results) | built in | See troubleshooting |
-
-**Not required:** internet after installation, a GPU, .NET, Visual Studio, admin-level registry changes.
+### 🎛 Console UI
+- Full-screen TrueColor terminal, arrow-key navigation, step-by-step wizard
+- Live stage log, PPS meter, peak + sparkline, victim list with names, reverse-name hosts
+- Offline `--demo` and `--help`, no arguments needed
 
 ---
 
-## 4. Install (Windows)
+## 🖥 Supported devices
 
-### 4.1 Get the code
+| OS / device | Full console | Install |
+|---|---|---|
+| **Windows 10 / 11** (x64, ARM64) | ✅ | [Npcap](https://npcap.com) + `pip install -r requirements.txt` + **Run as administrator** |
+| **Kali Linux** / Debian / Ubuntu | ✅ | `sudo apt install python3-pip python3-scapy libpcap0.8 network-manager iw wireless-tools` · **run as root** |
+| **Arch / Manjaro** | ✅ | `sudo pacman -S python python-pip python-scapy libpcap networkmanager iw wireless_tools` · **root** |
+| **Fedora** | ✅ | `sudo dnf install python3 python3-pip python3-scapy libpcap NetworkManager iw wireless-tools` · **root** |
+| **macOS** | ✅ (Wi-Fi scan via `airport`) | `python3 -m pip install scapy` · **`sudo python3 QuantumAttacks.py`** |
+| **Android — Termux** | ⚠️ limited (needs root + `tsu`) | `pkg install python root-repo tsu termux-api libpcap` then `pip install scapy` · `sudo` via `tsu` |
+| **WSL2** | ❌ (no raw Wi-Fi adapter access) | Use the Windows-side install instead |
+| **iOS** | ❌ | Not a supported target |
 
+> On Linux/macOS the tool reads Wi-Fi via **nmcli → iwlist/iw** and **airport**; LAN discovery uses `ip neigh` / `arp -an` / `ndp -an`; raw frames use scapy + libpcap. Root is required for ARP/NDP poison and raw floods.
+
+### Requirements
+- **Python 3.9+** (tested 3.11.9) with `scapy >= 2.5, < 3` — see `requirements.txt`
+- Raw-packet driver: **Npcap** (Windows), **libpcap** (Linux/macOS — usually preinstalled)
+- **Administrator / root** for poison, raw SYN, raw UDP, Wi-Fi scan
+- WLAN service running + **Location** enabled on Windows 11 (needed for Wi-Fi scan results)
+- Terminal ≥ 100 × 34, UTF-8 capable font (Cascadia Mono / JetBrains Mono / DejaVu Sans Mono)
+- No internet required after installation (geo lookup is optional)
+
+---
+
+## 🚀 Install & run
+
+### Windows (elevated PowerShell)
 ```powershell
 git clone https://github.com/aayushog223-jpg/quantum-attacks.git
 cd quantum-attacks
-```
-
-No Git? Download the ZIP from the repo page and extract it.
-
-### 4.2 One-shot block (elevated PowerShell)
-
-```powershell
-# run PowerShell as Administrator, from the repo folder
-cd "C:\path\to\quantum-attacks"
-
-# 1) Python (skip if already installed)
-winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
-
-# 2) Python dependencies
 py -3 -m pip install -r requirements.txt
-
-# 3) Npcap - install manually from https://npcap.com/#download (GUI, tick WinPcap API-compatible Mode)
-#    or silent:  .\npcap-1.xx.exe /S /winpcap_mode=yes
-
-# 4) verify
-python -c "from scapy.all import conf; print(conf.use_pcap, conf.iface)"
-# expected:  True \Device\NPF_{...}
+# install Npcap from https://npcap.com — tick "WinPcap API-compatible Mode"
+python QuantumAttacks.py            # or double-click  "Quantum Attacks.bat"
 ```
 
-### 4.3 Step by step
+### Kali / Debian / Ubuntu
+```bash
+git clone https://github.com/aayushog223-jpg/quantum-attacks.git
+cd quantum-attacks
+sudo apt update && sudo apt install -y python3-pip python3-scapy libpcap0.8 \
+     network-manager iw wireless-tools
+python3 -m pip install -r requirements.txt
+sudo python3 QuantumAttacks.py
+```
 
-1. **Install Python** — `winget install -e --id Python.Python.3.12` or the installer from python.org. Tick **"Add python.exe to PATH"**. Verify: `python --version`.
-2. **Install pip dependency** — from the repo folder: `py -3 -m pip install -r requirements.txt`. Verify: `python -c "import scapy; print(scapy.__version__)"`.
-3. **Install Npcap** — download and run the installer from npcap.com.
-   - Tick **Install Npcap in WinPcap API-compatible Mode**.
-   - Leave **Restrict Npcap driver's access to Administrators only** checked.
-   - No reboot normally required.
-4. **Verify Npcap is seen by scapy** — `python -c "from scapy.all import conf; print(conf.use_pcap)"` → `True`.
-5. **Run elevated** — right-click `Quantum Attacks.bat` → **Run as administrator**, or start an elevated terminal in the folder and run `python QuantumAttacks.py`.
+### Arch / Manjaro
+```bash
+sudo pacman -S --needed python python-pip python-scapy libpcap networkmanager iw wireless_tools
+python -m pip install -r requirements.txt
+sudo python QuantumAttacks.py
+```
 
-### 4.4 Where to keep the folder
+### macOS
+```bash
+git clone https://github.com/aayushog223-jpg/quantum-attacks.git
+cd quantum-attacks
+python3 -m pip install -r requirements.txt
+sudo python3 QuantumAttacks.py
+```
 
-- The tool writes `qa_engine.log` and `qa_status.json` next to the script, so the folder must be **writable**. Do not put it under `C:\Program Files` or inside the cloned repo if the repo is read-only for you — any user folder works (e.g. `C:\Tools\quantum-attacks`).
-- If you make a desktop shortcut, point it at `Quantum Attacks.bat` in that folder.
+### Android — Termux (root)
+```bash
+pkg update && pkg upgrade
+pkg install python root-repo tsu termux-api libpcap
+pip install scapy
+git clone https://github.com/aayushog223-jpg/quantum-attacks.git
+cd quantum-attacks
+tsu
+python QuantumAttacks.py
+```
 
-### 4.5 Offline install (target machine has no internet)
-
-1. On a networked machine: `py -3 -m pip download scapy -d wheels` → gives `scapy-*.whl`.
-2. Also download: the Python installer, the Npcap installer.
-3. Copy the repo files + `wheels\` + both installers to the target.
-4. On the target: install Python (Add to PATH) → `py -3 -m pip install --no-index --find-links wheels scapy` → install Npcap → run as admin.
-
-### 4.6 ARM64 notes
-
-- Install the **ARM64** Python build and the **ARM64** Npcap installer from npcap.com. scapy itself is pure Python and platform-independent.
-- Everything else is identical to x64.
-
----
-
-## 5. Run
-
-| How | Command |
-|---|---|
-| Batch launcher | `Quantum Attacks.bat` (elevated) |
-| Direct | `python QuantumAttacks.py` |
-| Key list | `python QuantumAttacks.py --help` |
-| Offline preview (no network needed) | `python QuantumAttacks.py --demo` |
-
-- Run in **Windows Terminal** (or a classic console window), not from an IDE output pane — the UI reads raw keyboard input with `msvcrt` and needs a real console.
-- If the bat window closes instantly, an error occurred and it paused for you to read it — usually Python not on PATH.
-
-### Smoke test (2 minutes)
-
-1. `python QuantumAttacks.py --help` → prints the banner + key list, exits 0.
-2. `python QuantumAttacks.py --demo` → prints SETUP, Wi-Fi profile, host profile, OPS screens, exits 0.
-3. `python QuantumAttacks.py` → full-screen console appears; header shows connected SSID, gateway IPv4, gateway IPv6, gateway name.
-4. Press `R` → network re-detected.
-5. `ESC` when idle → exit.
+### Smoke test
+```bash
+python QuantumAttacks.py --help     # banner + key list, exit 0
+python QuantumAttacks.py --demo     # offline preview of every screen, exit 0
+python QuantumAttacks.py            # full console
+```
 
 ---
 
-## 6. Quick usage
+## 🧠 How to use
 
-### Main fields
-
+### Fields
 | Field | Values |
 |---|---|
 | TARGET | Wi-Fi / Website |
@@ -169,60 +154,87 @@ python -c "from scapy.all import conf; print(conf.use_pcap, conf.iface)"
 | INTENSITY | Low / Medium / High / Insane |
 | DURATION | Unlimited / 30 sec / 60 sec / 2 min / 5 min (auto-stop + restore) |
 | PORT (Website) | Auto 80/443 · 80 · 443 · 8080 · 8443 |
-| ADDRESS (Website) | IP Address / Link (URL is parsed, DNS-resolved, port taken from URL if it matches) |
-| SCAN | `ENTER` on a Wi-Fi network → profile + live devices on the segment; on a Website host → device dossier |
+| ADDRESS (Website) | IP Address / Link (URL is parsed, DNS-resolved) |
+| SCAN | `ENTER` on a Wi-Fi network → profile + live devices · on a host → dossier |
 
 ### Keys
-
 | Key | Action |
 |---|---|
-| `↑` `↓` | move between fields / dropdown options |
-| `←` `→` | cycle the focused dropdown directly |
-| `ENTER` | open dropdown / confirm / edit address / run scan / open profile / start |
-| `R` | re-detect network · in profile: rescan devices |
-| `BACKSPACE` | stop a running attack (corrective ARP/NDP/RA frames, restores neighbour tables) |
-| `ESC` | emergency stop while attacking · back/cancel · exit when idle |
+| `↑` `↓` | move between options / fields |
+| `←` `→` | cycle the focused value |
+| `ENTER` | open dropdown / confirm / edit / scan / start |
+| `R` | re-detect network · rescan devices in profile |
+| `BACKSPACE` | stop a running attack (restores neighbour tables) |
+| `ESC` | emergency stop · back/cancel · exit when idle |
 | `?` | help overlay |
-
-The tool never changes OS network settings — it only sends packets and opens sockets. Stopping an attack restores the neighbour tables it poisoned.
 
 ---
 
-## 7. Troubleshooting
+## 🧪 Proof it works
+
+Real captures from the developer machine are in [`docs/PROOFS.md`](docs/PROOFS.md):
+
+- **Recon:** `detect_network()` → SSID, gateway 192.0.2.1, IPv6 global, public IP + geo `Sample City, Exampleland · Example ISP`; `deep_scan_local()` → 4 hosts with kinds/services/exposures
+- **Website DDoS (medium, 6 s):** `requests: 10001`, `peak 6654 pps`, vectors logged, auto-stop clean
+- **Wi-Fi DDoS (insane, 10 s):** 101 workers, `11603 frames` captured, `1056 ARP`, **1652 frames meant for LAN victims redirected to our MAC**, 8115 frames aimed at the gateway, 0 threads left after stop
+
+Raw logs: [`assets/proofs/`](assets/proofs/)
+
+---
+
+## 🗂 Repo layout
+
+```
+quantum-attacks/
+├─ QuantumAttacks.py        # the whole tool (single file)
+├─ Quantum Attacks.bat      # Windows one-click launcher
+├─ requirements.txt         # scapy
+├─ readme.md                # this file
+├─ LICENSE                  # MIT
+├─ CHANGELOG.md
+├─ assets/
+│  ├─ screenshots/          # UI previews (SVG, generated from the real render functions)
+│  └─ proofs/               # raw captured proof logs
+├─ docs/
+│  └─ PROOFS.md
+├─ tools/
+│  └─ make_screenshots.py   # regenerate the UI previews
+└─ .gitignore / .gitattributes
+```
+
+Runtime files written next to the script: `qa_engine.log`, `qa_status.json` (git-ignored).
+
+---
+
+## 🛠 Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `'python' is not recognized` | Python not on PATH, or only the Store alias installed | Reinstall Python with **Add python.exe to PATH**; or use `py -3`; turn off the Microsoft Store app execution alias |
-| `ModuleNotFoundError: No module named 'scapy'` | Dependencies not installed / wrong interpreter | `py -3 -m pip install -r requirements.txt`; check `py -3 --version` |
-| `PermissionError` / `WinError 5` on start or when an attack starts | Not elevated | Right-click → **Run as administrator** |
-| scapy says **No libpcap provider available** / `conf.use_pcap` is `False` | Npcap missing or installed without WinPcap compatibility | Reinstall Npcap, tick **Install Npcap in WinPcap API-compatible Mode**; check `C:\Windows\System32\Npcap\wpcap.dll` exists; reboot if asked |
-| No Wi-Fi networks listed / `WlanOpenHandle` error | Wi-Fi disconnected, WLAN service stopped, or Location off | Connect Wi-Fi; `net start wlansvc` as admin; Settings → Privacy & security → **Location** → ON (Windows 11 needs it for Wi-Fi scans) |
-| Only a blinking cursor, keys do nothing / arrows don't work | Running inside an IDE output pane, redirected input, or a non-console host | Run in **Windows Terminal** or a real `cmd`/PowerShell console window |
-| Garbled characters / `?` boxes | Console not UTF-8 / font lacks glyphs | Use Windows Terminal, run `chcp 65001`, font Cascadia Mono or Consolas |
-| Layout cut off / fields hidden | Window too small | Maximise; needs at least about 100 × 34 |
-| `Target == this device is refused` | Address resolves to the local machine | Pick another target (it refuses to flood itself) |
-| `gateway unreachable` when starting a Wi-Fi attack | No ARP reply from the Wi-Fi gateway — a VPN/tunnel adapter (Cloudflare WARP, WireGuard) owns the default route, Npcap/admin missing, or no wireless adapter connected | The tool reads the Wi-Fi adapter's own gateway directly; if it still fails: run as administrator, disconnect the VPN, confirm Wi-Fi is connected |
-| Attacks run, counters climb, but the target/network shows **no impact** | A VPN / tunnel adapter (Cloudflare WARP, WireGuard, ProtonVPN …) owns the default route — every packet exits through the tunnel and dies at its edge | Disconnect the VPN before attacking: Cloudflare WARP → `warp-cli disconnect` (or tray icon → Disconnect); the console header shows a yellow `vpn` warning whenever a tunnel is detected |
-| Raw SYN flood fails / no packets count | Npcap missing or not admin | Fix Npcap/admin; the socket-based vectors still work |
-| `.bat` flashes and closes | Python missing/error; the bat pauses on error to show the message | Read the paused message; run `python QuantumAttacks.py` from a terminal |
-| SmartScreen / "Windows protected your PC" on the bat | File came from another machine | Properties → **Unblock**; or run `python QuantumAttacks.py` directly |
-| `qa_engine.log` not updating | Folder not writable | Move the folder to a user-writable location (e.g. `C:\Tools\quantum-attacks`) |
-| Shortcut dead | Target folder moved | Recreate the shortcut pointing at `Quantum Attacks.bat` in the new folder |
+| `gateway unreachable` | No ARP reply from the Wi-Fi gateway; VPN/tunnel owns default route; not root/admin | The tool reads the Wi-Fi adapter's own gateway; run as admin/root, disconnect VPN, confirm Wi-Fi connected |
+| Attacks run, counters climb, target shows **no impact** | VPN / tunnel adapter (Cloudflare WARP, WireGuard…) owns the default route | Disconnect it (`warp-cli disconnect`) — the console header warns when a tunnel is detected |
+| Website target "does nothing" | Target behind Cloudflare/Akamai/CloudFront (`104.21.x`, `172.67.x`, `172.66.x`, `188.114.x`…) | CDNs absorb floods — test a non-CDN host, a local device or your own VPS |
+| `ModuleNotFoundError: scapy` | Wrong interpreter / not installed | `python3 -m pip install -r requirements.txt` |
+| `PermissionError` / `WinError 5` | Not elevated | Run as administrator / `sudo` |
+| No Wi-Fi networks listed (Win) | WLAN service stopped or Location off | `net start wlansvc`; Settings → Privacy → Location → ON |
+| No Wi-Fi networks listed (Linux) | NetworkManager/nmcli not running, no iwlist | Install `network-manager` or `iw wireless-tools`; run as root |
+| `nmcli` missing on laptop | Minimal distro | `sudo apt install network-manager` or use `iwlist` (included) |
+| Arrows/keys dead | IDE output pane or redirected stdin | Run inside a real terminal (Windows Terminal, GNOME Terminal, Termux, iTerm) |
+| Garbled glyphs | Terminal not UTF-8 | `chcp 65001` (Win) or `export LANG=C.UTF-8`; use a mono font |
+| `Target == this device is refused` | Address resolves to local machine | Pick another target — it refuses to flood itself |
+| `.bat` flashes and closes | Python not on PATH — the bat pauses on error | Read the paused message, or run `python QuantumAttacks.py` |
 
 ---
 
-## 8. Uninstall
+## 📜 Intended use
 
-1. Delete the cloned folder (and any desktop shortcut you made).
-2. Optional — remove the pip package: `py -3 -m pip uninstall scapy`.
-3. Optional — remove Npcap: Settings → Apps → **Npcap** → Uninstall.
+This is a **local stress console** for testing networks and devices you own or are
+explicitly authorised to test. It sends real packets — ARP/NDP poisoning, DHCP/storm,
+TCP/UDP floods, spoofed SYNs. The authors take no responsibility for misuse.
 
----
+## 📄 License
 
-## 9. License
+MIT © 2026 Aayush — see [LICENSE](LICENSE).
 
-MIT — see [LICENSE](LICENSE).
+## ⭐ Credits
 
-## 10. Intended use
-
-This is a local stress console — use it only on networks and devices you own or have written permission to test. It sends real packets (ARP/NDP poisoning, DHCP, TCP/UDP floods, spoofed SYNs) on the network you point it at.
+Built with [Scapy](https://scapy.net/). Banner art “MADE BY AAYUSH”.

@@ -1,0 +1,45 @@
+================================================================
+RUN 3 - Wi-Fi DDoS: insane, 10 s, own gateway - L2 capture proof
+================================================================
+capture interface  -> \Device\NPF_{00000000-0000-0000-0000-000000000000}
+our MAC            -> 02:1a:2b:3c:4d:5e
+start -> {'ok': True}
+stats  -> {"packets": 5502, "requests": 11395, "devices": 5, "victims": 3, "conns": 0, "pps": 3868, "peak": 6165}
+threads spawned -> 101 (alive after stop: 0)
+  15:45:12  connected devices — sweeping segment
+  15:45:14  segment sweep: 3 hosts found
+  15:45:15  disconnect all — poisoning neighbour tables
+  15:45:15  address resolution hijacked
+  15:45:16  jam wifi — saturating airtime
+  15:45:17  channel saturated
+  15:45:18  DDoS active — flood engaged
+  15:45:19  pressure sustained
+  15:45:23  duration reached — auto stop
+  15:45:24  restore frames sent
+
+captured frames            -> 11603 total, 1056 ARP
+ARP poison replies (op=2, hwsrc=our MAC):
+    258 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.6
+    136 x op=2 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.1
+     34 x op=2 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.2
+     34 x op=2 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.5
+     34 x op=2 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.4
+      8 x op=2 hwsrc=02:aa:bb:cc:dd:10 claims psrc=192.0.2.2
+      8 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.55
+      6 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.59
+      6 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.61
+      6 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.180
+      5 x op=2 hwsrc=02:aa:bb:cc:dd:11 claims psrc=192.0.2.5
+      5 x op=1 hwsrc=02:1a:2b:3c:4d:5e claims psrc=192.0.2.66
+
+inbound frames addressed to our MAC for LAN victims: 1652
+    973 x 192.0.2.1 -> 192.0.2.6
+    448 x 1.1.1.1 -> 192.0.2.6
+    102 x 198.51.100.61 -> 192.0.2.6
+     71 x 198.51.100.62 -> 192.0.2.6
+     38 x 198.51.100.63 -> 192.0.2.6
+      3 x 198.51.100.64 -> 192.0.2.6
+      3 x 192.0.2.5 -> 192.0.2.6
+      3 x 192.0.2.4 -> 192.0.2.6
+
+frames aimed at the gateway (raw flood + sockets): 8115
