@@ -2984,9 +2984,6 @@ def render_setup(app, width):
         for val, lab in OPTS[key]:
             if val == getattr(app, key):
                 L.append(center(REV_Y + ("  ●  " + lab).ljust(26) + RST, width))
-                d = opt_desc().get(key, {}).get(val)
-                if d:
-                    L.append(center(DIM + d + RST, width))
             else:
                 L.append(center(DIM + "  ○  " + lab + RST, width))
         L.append("")
