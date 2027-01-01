@@ -6,7 +6,8 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS%20·%20Termux-4c9aff)](#-supported-devices)
 [![License](https://img.shields.io/badge/license-MIT-3ddc84)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1-ff2d2d)](#)
+[![Version](https://img.shields.io/badge/version-2.1.2-ff2d2d)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest)
+[![Release](https://img.shields.io/badge/release-download-2ea44f?logo=github)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest)
 [![Scapy](https://img.shields.io/badge/scapy-2.x-ff69b4)](https://scapy.net/)
 
 > **Authorised testing only.** Use it on networks and devices you own or have
@@ -88,52 +89,45 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 
 ---
 
-## 🚀 Install & run
+## ⬇️ Download
 
-### Windows (elevated PowerShell)
-```powershell
-git clone https://github.com/aayushog223-jpg/quantum-attacks.git
-cd quantum-attacks
-py -3 -m pip install -r requirements.txt
-# install Npcap from https://npcap.com — tick "WinPcap API-compatible Mode"
-python QuantumAttacks.py            # or double-click  "Quantum Attacks.bat"
-```
+Latest release: **[Releases →](https://github.com/AayushDev223/Quantum-Attacks/releases/latest)** — every section below ends with its own download button.
 
-### Kali / Debian / Ubuntu
+### 🪟 Windows 10 / 11
+- Install [Npcap](https://npcap.com) — tick **"WinPcap API-compatible Mode"** during setup
+- Unzip, then right-click `Quantum Attacks.bat` → **Run as administrator**
+  (or `py -3 -m pip install -r requirements.txt` then `python QuantumAttacks.py` in an elevated terminal)
+
+[![Download - Windows](https://img.shields.io/badge/%E2%AC%87%20Download%20-%20Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest/download/Quantum-Attacks-Windows.zip)
+
+### 🐧 Linux
+- Debian / Ubuntu: `sudo apt install python3-pip libpcap0.8 network-manager iw wireless-tools`
+- Arch: `sudo pacman -S --needed python python-pip python-scapy libpcap networkmanager iw wireless_tools`
+- Fedora: `sudo dnf install python3 python3-pip python3-scapy libpcap NetworkManager iw wireless-tools`
+- Extract, then: `sudo python3 QuantumAttacks.py`
+
+[![Download - Linux](https://img.shields.io/badge/%E2%AC%87%20Download%20-%20Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest/download/Quantum-Attacks-Linux.tar.gz)
+
+### 🍎 macOS
+- Extract, then:
+
 ```bash
-git clone https://github.com/aayushog223-jpg/quantum-attacks.git
-cd quantum-attacks
-sudo apt update && sudo apt install -y python3-pip python3-scapy libpcap0.8 \
-     network-manager iw wireless-tools
 python3 -m pip install -r requirements.txt
 sudo python3 QuantumAttacks.py
 ```
 
-### Arch / Manjaro
-```bash
-sudo pacman -S --needed python python-pip python-scapy libpcap networkmanager iw wireless_tools
-python -m pip install -r requirements.txt
-sudo python QuantumAttacks.py
-```
+[![Download - macOS](https://img.shields.io/badge/%E2%AC%87%20Download%20-%20macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest/download/Quantum-Attacks-macOS.tar.gz)
 
-### macOS
-```bash
-git clone https://github.com/aayushog223-jpg/quantum-attacks.git
-cd quantum-attacks
-python3 -m pip install -r requirements.txt
-sudo python3 QuantumAttacks.py
-```
+### 📱 Android — Termux
+- `pkg install python root-repo tsu termux-api libpcap` then `pip install scapy`
+- Extract, then: `tsu` → `python QuantumAttacks.py`
 
-### Android — Termux (root)
-```bash
-pkg update && pkg upgrade
-pkg install python root-repo tsu termux-api libpcap
-pip install scapy
-git clone https://github.com/aayushog223-jpg/quantum-attacks.git
-cd quantum-attacks
-tsu
-python QuantumAttacks.py
-```
+[![Download - Termux](https://img.shields.io/badge/%E2%AC%87%20Download%20-%20Termux-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest/download/Quantum-Attacks-Termux.tar.gz)
+
+### 🐍 Single file — any OS
+The whole tool is one file — grab `QuantumAttacks.py`, install scapy (`pip install scapy`), run it with admin/root.
+
+[![Download - QuantumAttacks.py](https://img.shields.io/badge/%E2%AC%87%20Download%20-%20QuantumAttacks.py-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://github.com/AayushDev223/Quantum-Attacks/releases/latest/download/QuantumAttacks.py)
 
 ### Smoke test
 ```bash
