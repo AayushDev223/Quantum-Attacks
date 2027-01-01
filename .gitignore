@@ -1,0 +1,26 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Quantum Attacks runtime output
+qa_engine.log
+qa_status.json
+demo_out.txt
+ops_demo.txt
+*.lnk
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,25 @@
+# Quantum Attacks - console edition : Python dependencies
+# ---------------------------------------------------------
+# Install (Windows, from the repo folder that holds QuantumAttacks.py):
+#   py -3 -m pip install -r requirements.txt
+#   or:  python -m pip install -r requirements.txt
+#
+# Requires Python 3.9 or newer (tested on 3.11.9).
+#
+# Only one pip package is needed. Everything else is Python stdlib.
+
+scapy>=2.5.0,<3.0
+
+# ---------------------------------------------------------------------------
+# NOT pip-installable - these are operating-system components:
+#
+#   Npcap        https://npcap.com
+#                Windows packet capture/send driver.
+#                Install and tick "Install Npcap in WinPcap API-compatible Mode".
+#                Required for raw SYN flood and ARP/DHCP emission.
+#
+#   wlanapi.dll  Built into Windows. Used for the Wi-Fi radio scan.
+#   netsh.exe    Built into Windows. Used for Wi-Fi / neighbour recon.
+#
+#   Administrator privileges are required (right-click the .bat -> Run as administrator).
+# ---------------------------------------------------------------------------
