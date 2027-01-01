@@ -18,17 +18,23 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 
 | Setup — target picker | Wi-Fi network profile |
 |---|---|
-| ![setup](assets/screenshots/01-setup.svg) | ![wifi profile](assets/screenshots/02-wifi-profile.svg) |
+| ![setup](assets/screenshots/01-setup.png) | ![wifi profile](assets/screenshots/02-wifi-profile.png) |
 
 | Host dossier | Live operations |
 |---|---|
-| ![host dossier](assets/screenshots/03-host-dossier.svg) | ![operations](assets/screenshots/05-attack-ops.svg) |
+| ![host dossier](assets/screenshots/03-host-dossier.png) | ![operations](assets/screenshots/05-attack-ops.png) |
 
-| Other (any IP) - target entry | Other (any IP) - confirm |
+| Website — link resolved | Other (any IP) — target entry |
 |---|---|
-| ![other address](assets/screenshots/07-other-address.svg) | ![other confirm](assets/screenshots/08-other-confirm.svg) |
+| ![website setup](assets/screenshots/04-website-setup.png) | ![other address](assets/screenshots/07-other-address.png) |
 
-> SVGs are generated from the real `render_*()` functions — `python tools/make_screenshots.py`.
+| Other (any IP) — confirm | Help & keys |
+|---|---|
+| ![other confirm](assets/screenshots/08-other-confirm.png) | ![help](assets/screenshots/06-help.png) |
+
+> Real console captures from `tools/screenshot_prototype.py` — the same UI with
+> fixed example data only (`Example_WiFi`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`,
+> `2001:db8::`); the prototype never touches the network.
 
 ---
 
@@ -201,12 +207,12 @@ quantum-attacks/
 ├─ LICENSE                  # MIT
 ├─ CHANGELOG.md
 ├─ assets/
-│  ├─ screenshots/          # UI previews (SVG, generated from the real render functions)
-│  └─ proofs/               # raw captured proof logs
+│  ├─ screenshots/          # UI previews (PNG captures from the screenshot prototype)
+│  └─ proofs/               # raw captured proof logs (addresses shown are example ranges)
 ├─ docs/
 │  └─ PROOFS.md
 ├─ tools/
-│  └─ make_screenshots.py   # regenerate the UI previews
+│  └─ screenshot_prototype.py  # UI-only prototype with example data (source of the screenshots)
 └─ .gitignore / .gitattributes
 ```
 

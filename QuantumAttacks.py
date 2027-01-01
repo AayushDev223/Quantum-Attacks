@@ -3649,7 +3649,7 @@ def header_lines(app, width):
         L.append(center(R + B + ln + RST, width))
     L.append(center(R + B + "━━━  A T T A C K S  ━━━" + RST, width))
     L.append(center(GREEN + B + "MADE BY AAYUSH" + RST, width))
-    L.append(center(DIM + "local stress console  ·  v2.0" + RST, width))
+    L.append(center(DIM + "local stress console  ·  v2.1" + RST, width))
     L.append("  " + DIM + "─" * max(10, width - 4) + RST)
     return L
 
@@ -4413,7 +4413,7 @@ def main():
         return
     if "-h" in sys.argv or "--help" in sys.argv:
         print("\n".join(make_banner("QUANTUM")))
-        print("  A T T A C K S   ·   local stress console   ·   v1.2")
+        print("  A T T A C K S   ·   local stress console   ·   v2.1")
         print("  usage: python QuantumAttacks.py\n")
         print("  ↑↓  move between fields / options     ENTER  open dropdown / profile / start")
         print("  ←→  cycle a field value               R  re-detect network")

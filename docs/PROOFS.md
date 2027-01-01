@@ -114,6 +114,7 @@ python QuantumAttacks.py            # full console
 python QuantumAttacks.py --demo     # offline preview of every screen
 ```
 
-Proofs were generated with `tools/make_screenshots.py` (UI SVGs) and the capture
-script kept in the release notes. All tests target the developer's **own**
-gateway and public test endpoints (`1.1.1.1`).
+Screenshots were captured from `tools/screenshot_prototype.py` (UI only, fixed
+example data). Proof logs were captured on a private test network; all network
+identifiers shown here are RFC 5737 / RFC 3849 documentation ranges. All tests
+target the developer's **own** gateway and public test endpoints (`1.1.1.1`).
