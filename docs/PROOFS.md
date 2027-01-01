@@ -114,7 +114,8 @@ python QuantumAttacks.py            # full console
 python QuantumAttacks.py --demo     # offline preview of every screen
 ```
 
-Screenshots were captured from `tools/screenshot_prototype.py` (UI only, fixed
-example data). Proof logs were captured on a private test network; all network
-identifiers shown here are RFC 5737 / RFC 3849 documentation ranges. All tests
-target the developer's **own** gateway and public test endpoints (`1.1.1.1`).
+Screenshots (`Home Page.png`, `Wifi Scanner.png`, `Live Attack.png`) are real
+console captures from the Windows build. Proof logs were captured on a private
+test network; all network identifiers shown here are RFC 5737 / RFC 3849
+documentation ranges. All tests target the developer's **own** gateway and
+public test endpoints (`1.1.1.1`).

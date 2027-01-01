@@ -16,25 +16,15 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 
 ## 📸 Screenshots
 
-| Setup — target picker | Wi-Fi network profile |
+| Home Page | Wifi Scanner |
 |---|---|
-| ![setup](assets/screenshots/01-setup.png) | ![wifi profile](assets/screenshots/02-wifi-profile.png) |
+| ![Home Page](assets/screenshots/Home%20Page.png) | ![Wifi Scanner](assets/screenshots/Wifi%20Scanner.png) |
 
-| Host dossier | Live operations |
-|---|---|
-| ![host dossier](assets/screenshots/03-host-dossier.png) | ![operations](assets/screenshots/05-attack-ops.png) |
+| Live Attack |
+|---|
+| ![Live Attack](assets/screenshots/Live%20Attack.png) |
 
-| Website — link resolved | Other (any IP) — target entry |
-|---|---|
-| ![website setup](assets/screenshots/04-website-setup.png) | ![other address](assets/screenshots/07-other-address.png) |
-
-| Other (any IP) — confirm | Help & keys |
-|---|---|
-| ![other confirm](assets/screenshots/08-other-confirm.png) | ![help](assets/screenshots/06-help.png) |
-
-> Real console captures from `tools/screenshot_prototype.py` — the same UI with
-> fixed example data only (`Example_WiFi`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`,
-> `2001:db8::`); the prototype never touches the network.
+> Real console captures from the Windows build (v2.1).
 
 ---
 
@@ -207,12 +197,10 @@ quantum-attacks/
 ├─ LICENSE                  # MIT
 ├─ CHANGELOG.md
 ├─ assets/
-│  ├─ screenshots/          # UI previews (PNG captures from the screenshot prototype)
+│  ├─ screenshots/          # console screenshots (Home Page, Wifi Scanner, Live Attack)
 │  └─ proofs/               # raw captured proof logs (addresses shown are example ranges)
 ├─ docs/
 │  └─ PROOFS.md
-├─ tools/
-│  └─ screenshot_prototype.py  # UI-only prototype with example data (source of the screenshots)
 └─ .gitignore / .gitattributes
 ```
 

@@ -1,9 +1,9 @@
 # Changelog
 
-## 2.1.1 — example-data screenshot prototype
-- New `tools/screenshot_prototype.py`: UI-only prototype of the console — same screens and keys, fixed example data (`Example_WiFi`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, `2001:db8::`, MAC `02:xx:...`); no detection, no scanning, no DNS, no sockets, no attack engine
-- README screenshots are now real PNG console captures of the prototype (01-08)
+## 2.1.1 — clean screenshots + example-data proofs
+- README shows three real console captures: `Home Page.png`, `Wifi Scanner.png`, `Live Attack.png`
 - Proof docs and captures scrubbed to example values (RFC 5737 / RFC 3849); SVG generator removed
+- Screenshot prototype and its generated PNGs removed
 
 ## 2.1 - Other (any IP) target class
 - New target class **Other (Any IP)**: flood any IPv4/IPv6 address (game server, VPS, server, router, device)
@@ -12,7 +12,7 @@
 - Raw spoofed SYN + raw spoofed UDP workers take a port list param and run in Other mode for both DDoS and DoS
 - UI: Other kind in the picker, ANY IP banner, all-ports ops line, STAGES_OTHER, help text, --demo section, 2 new SVG screenshots (07-other-address, 08-other-confirm)
 - Proof: assets/proofs/proof-other-ddos.txt (DDoS low 6 s + DoS low 5 s on 1.1.1.1)
-- README screenshots are now real PNG console captures from `tools/screenshot_prototype.py` (UI-only build, fixed example data: Example_WiFi, 192.0.2.x / 198.51.100.x / 203.0.113.x, 2001:db8::)
+- README screenshots are now real PNG console captures (Home Page, Wifi Scanner, Live Attack)
 - Proof logs and docs scrubbed to example addresses (RFC 5737 / RFC 3849); SVG placeholder screenshots removed
 
 ## 2.0 — cross-platform deep recon + amplified engine
