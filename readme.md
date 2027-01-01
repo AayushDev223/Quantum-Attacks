@@ -6,7 +6,7 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS%20·%20Termux-4c9aff)](#-supported-devices)
 [![License](https://img.shields.io/badge/license-MIT-3ddc84)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0-ff2d2d)](#)
+[![Version](https://img.shields.io/badge/version-2.1-ff2d2d)](#)
 [![Scapy](https://img.shields.io/badge/scapy-2.x-ff69b4)](https://scapy.net/)
 
 > **Authorised testing only.** Use it on networks and devices you own or have
@@ -23,6 +23,10 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
 | Host dossier | Live operations |
 |---|---|
 | ![host dossier](assets/screenshots/03-host-dossier.svg) | ![operations](assets/screenshots/05-attack-ops.svg) |
+
+| Other (any IP) - target entry | Other (any IP) - confirm |
+|---|---|
+| ![other address](assets/screenshots/07-other-address.svg) | ![other confirm](assets/screenshots/08-other-confirm.svg) |
 
 > SVGs are generated from the real `render_*()` functions — `python tools/make_screenshots.py`.
 
@@ -44,6 +48,7 @@ One Python file (`QuantumAttacks.py`) contains network auto-detect, a deep Wi-Fi
   - **exposure findings** — Telnet, open SMB, RDP, SNMP, MQTT, Redis, PostgreSQL, raw printer ports, TR-069 admin, ttyd web shell
   - IPv6 addresses per device (from the neighbour table)
 - Paste a **link** or an **IP/hostname** as the website target — URL is parsed, DNS-resolved, port auto-detected
+- **Other (any IP)** target class - flood any address (game server, VPS, server, router, camera, any device): Mode -> Protocol -> IP -> launch; probes 48 service + game ports (Minecraft 25565, Source 27015, FiveM 30120, ARK 7777, Bedrock 19132, WireGuard 51820 etc.) and floods all of them
 
 ### 💥 Stress engine
 - **Wi-Fi:** dual-family (ARP + IPv6 NDP) neighbour hijack, forced disconnects, DHCP pool starvation,
@@ -148,13 +153,15 @@ python QuantumAttacks.py            # full console
 ### Fields
 | Field | Values |
 |---|---|
-| TARGET | Wi-Fi / Website |
+| TARGET | Wi-Fi / Website / Other (any IP) |
 | MODE | DDoS / DoS |
 | PROTOCOL | IPv4 / IPv6 |
 | INTENSITY | Low / Medium / High / Insane |
 | DURATION | Unlimited / 30 sec / 60 sec / 2 min / 5 min (auto-stop + restore) |
 | PORT (Website) | Auto 80/443 · 80 · 443 · 8080 · 8443 |
 | ADDRESS (Website) | IP Address / Link (URL is parsed, DNS-resolved) |
+| ADDRESS (Other) | any IP or hostname - server, game server, VPS, router, any device |
+| OTHER FLOW | TARGET Other (any IP) -> MODE DDoS / DoS -> PROTOCOL IPv4 / IPv6 -> IP ADDRESS -> launch |
 | SCAN | `ENTER` on a Wi-Fi network → profile + live devices · on a host → dossier |
 
 ### Keys
@@ -177,6 +184,7 @@ Real captures from the developer machine are in [`docs/PROOFS.md`](docs/PROOFS.m
 - **Recon:** `detect_network()` → SSID, gateway 192.0.2.1, IPv6 global, public IP + geo `Sample City, Exampleland · Example ISP`; `deep_scan_local()` → 4 hosts with kinds/services/exposures
 - **Website DDoS (medium, 6 s):** `requests: 10001`, `peak 6654 pps`, vectors logged, auto-stop clean
 - **Wi-Fi DDoS (insane, 10 s):** 101 workers, `11603 frames` captured, `1056 ARP`, **1652 frames meant for LAN victims redirected to our MAC**, 8115 frames aimed at the gateway, 0 threads left after stop
+- **Other (any IP) DDoS (low, 6 s, 1.1.1.1):** probe found 5 open ports (53/80/443/8080/8443); all vectors incl. raw spoofed SYN + raw spoofed UDP across every port; `packets: 1336`, `requests: 3942`, `peak 2707 pps`, clean auto-stop. DoS mode same target: `packets: 1296`, `requests: 304`, `peak 1384 pps`
 
 Raw logs: [`assets/proofs/`](assets/proofs/)
 

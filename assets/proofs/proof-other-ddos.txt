@@ -1,0 +1,33 @@
+================================================================
+OTHER (ANY IP) - wizard flow + live DDoS, low, 6 s, target 1.1.1.1:80
+================================================================
+wizard steps: kind -> attack -> family -> address -> intensity -> duration -> scan -> start
+after IP commit: ip=1.1.1.1 family=ipv4 focus=start can_start=True
+engine start: running=True kind=other target_used=1.1.1.1
+stats -> {"packets": 1336, "requests": 3942, "devices": 0, "victims": 0, "conns": 0, "pps": 1572, "peak": 2707}
+  16:06:38  connected — resolving target
+  16:06:39  reachable ports: 53,80,443,8080,8443
+  16:06:40  service ports enumerated
+  16:06:41  opening connections
+  16:06:42  DDoS active — multi-vector flood
+  16:06:42  ports http:53,80,8080 tls:443,8443
+  16:06:42  vectors: http x3/72conns · pipeline 2 · slowloris 16 · rudy 16 · tls-req x4 · tls-hello x3/72 · tls-slow 16 · syn x2 · raw-udp x1
+  16:06:42  pressure sustained
+  16:06:44  duration reached — auto stop
+  16:06:45  connections closed
+
+================================================================
+OTHER (ANY IP) - DoS mode, low, 5 s, target 1.1.1.1:80
+================================================================
+start -> {'ok': True}
+stats -> {"packets": 1296, "requests": 304, "devices": 0, "victims": 0, "conns": 0, "pps": 1384, "peak": 1384}
+  16:06:45  connected — resolving target
+  16:06:46  reachable ports: 53,80,443,8080,8443
+  16:06:47  service ports enumerated
+  16:06:48  opening connections
+  16:06:49  DoS active — multi-vector flood
+  16:06:49  ports http:53,80,8080 tls:443,8443
+  16:06:49  vectors: http x1/3conns · pipeline 1 · slowloris 4 · rudy 3 · tls-req x1 · tls-hello x1/6 · tls-slow 4 · syn x1 · raw-udp x1
+  16:06:49  pressure sustained
+  16:06:50  duration reached — auto stop
+  16:06:52  connections closed

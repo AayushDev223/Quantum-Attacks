@@ -160,6 +160,20 @@ def main():
     app.addr_type = "ip"
     app.link_text = app.link_host = app.link_ip = ""
 
+    # "Other (any IP)" - address first, then confirm
+    app._set_value("kind", "other")
+    app.family = "ipv4"
+    app.ip = app.ip_text = app.ip_host = ""
+    app.focus = "address"
+    save("07-other-address.svg", Q.render_setup(app, WIDTH), "Quantum Attacks - Other (any IP) target entry")
+    app.ip = app.ip_text = "203.0.113.50"
+    app.ip_host = "game.example.net"
+    app.attack = "ddos"
+    app.intensity = "high"
+    app.duration = "60"
+    app.focus = "start"
+    save("08-other-confirm.svg", Q.render_setup(app, WIDTH), "Quantum Attacks - Other (any IP) confirm")
+
     app._set_value("kind", "wifi")
     app.running = True
     app.attack = "ddos"

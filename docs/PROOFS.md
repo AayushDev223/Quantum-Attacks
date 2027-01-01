@@ -7,6 +7,7 @@ Captured on the developer machine (Windows 11 x64 · Python 3.11.9 · scapy 2.8.
 | Recon | [`proof-recon.txt`](../assets/proofs/proof-recon.txt) | network auto-detect + deep LAN scan with names, vendors, kinds, services, exposures, IPv6, public IP + geo |
 | Website flood | [`proof-website-ddos.txt`](../assets/proofs/proof-website-ddos.txt) | medium DDoS, 6 s on `1.1.1.1:80` |
 | Wi-Fi flood + L2 capture | [`proof-wifi-ddos.txt`](../assets/proofs/proof-wifi-ddos.txt) | insane DDoS, 10 s on own gateway with packet capture proving the ARP poison |
+| Other (any IP) | [`proof-other-ddos.txt`](../assets/proofs/proof-other-ddos.txt) | wizard flow + low DDoS / DoS on arbitrary IP `1.1.1.1` |
 
 ---
 
@@ -75,6 +76,32 @@ ARP entries. The capture shows the router itself forwarding traffic meant for it
 LAN clients to our MAC (973 frames), plus 448 frames of traffic from 1.1.1.1 —
 traffic that belongs to the victim and was redirected to us. After the run:
 `restore frames sent`, ARP/NDP restored, 0 live threads, `--demo` still exit 0.
+
+---
+
+## 4. Other (any IP) - arbitrary target class
+
+```
+wizard steps: kind -> attack -> family -> address -> intensity -> duration -> scan -> start
+after IP commit: ip=1.1.1.1 family=ipv4 focus=start can_start=True
+
+DDoS, low, 6 s, target 1.1.1.1 (host one.one.one.one)
+stats -> {"packets": 1336, "requests": 3942, "pps": 1572, "peak": 2707}
+reachable ports: 53,80,443,8080,8443
+vectors: http x3/72conns · pipeline 2 · slowloris 16 · rudy 16 · tls-req x4 ·
+         tls-hello x3/72 · tls-slow 16 · syn x2 · raw-udp x1
+duration reached - auto stop / connections closed
+
+DoS, low, 5 s, target 1.1.1.1
+stats -> {"packets": 1296, "requests": 304, "pps": 1384, "peak": 1384}
+vectors: http x1/3conns · pipeline 1 · slowloris 4 · rudy 3 · tls-req x1 ·
+         tls-hello x1/6 · tls-slow 4 · syn x1 · raw-udp x1
+```
+
+The "Other (any IP)" kind skips port/address-type steps and probes the 48-port
+service + game-server sweep; open ports drive the HTTP/TLS workers while the
+raw SYN and raw spoofed UDP workers cover every port in the list. Clean
+auto-stop at duration.
 
 ---
 
