@@ -202,6 +202,7 @@ The tool never changes OS network settings — it only sends packets and opens s
 | Layout cut off / fields hidden | Window too small | Maximise; needs at least about 100 × 34 |
 | `Target == this device is refused` | Address resolves to the local machine | Pick another target (it refuses to flood itself) |
 | `gateway unreachable` when starting a Wi-Fi attack | No ARP reply from the Wi-Fi gateway — a VPN/tunnel adapter (Cloudflare WARP, WireGuard) owns the default route, Npcap/admin missing, or no wireless adapter connected | The tool reads the Wi-Fi adapter's own gateway directly; if it still fails: run as administrator, disconnect the VPN, confirm Wi-Fi is connected |
+| Attacks run, counters climb, but the target/network shows **no impact** | A VPN / tunnel adapter (Cloudflare WARP, WireGuard, ProtonVPN …) owns the default route — every packet exits through the tunnel and dies at its edge | Disconnect the VPN before attacking: Cloudflare WARP → `warp-cli disconnect` (or tray icon → Disconnect); the console header shows a yellow `vpn` warning whenever a tunnel is detected |
 | Raw SYN flood fails / no packets count | Npcap missing or not admin | Fix Npcap/admin; the socket-based vectors still work |
 | `.bat` flashes and closes | Python missing/error; the bat pauses on error to show the message | Read the paused message; run `python QuantumAttacks.py` from a terminal |
 | SmartScreen / "Windows protected your PC" on the bat | File came from another machine | Properties → **Unblock**; or run `python QuantumAttacks.py` directly |
