@@ -203,7 +203,7 @@ def scan_wifi_deep(passes=2, gap=0.9):
 
 
 def connected_wifi():
-    """Details of the currently connected wireless network (no adapter MAC/name)."""
+    """Details of the currently connected wireless network (incl. adapter name/GUID)."""
     out = ""
     try:
         out = subprocess.run(["netsh", "wlan", "show", "interfaces"],
@@ -211,23 +211,77 @@ def connected_wifi():
                              errors="ignore").stdout
     except Exception:
         return {}
-    info = {}
     want = {
         "State": "state", "SSID": "ssid", "AP BSSID": "bssid", "Band": "band",
         "Channel": "channel", "Authentication": "auth", "Cipher": "cipher",
         "Radio type": "radio", "Receive rate (Mbps)": "rx", "Transmit rate (Mbps)": "tx",
-        "Signal": "signal", "Rssi": "rssi",
+        "Signal": "signal", "Rssi": "rssi", "GUID": "guid",
     }
+    blocks = []
+    cur = None
     for line in out.splitlines():
         if ":" not in line:
             continue
         k, v = line.split(":", 1)
         k = k.strip()
-        if k in want:
-            info[want[k]] = v.strip()
+        if k == "Name":
+            cur = {"name": v.strip()}
+            blocks.append(cur)
+            continue
+        if cur is not None and k in want:
+            cur[want[k]] = v.strip()
+    info = next((b for b in blocks if b.get("state", "").lower() == "connected"), None)
+    if info is None:
+        info = blocks[0] if blocks else {}
     if info.get("state", "").lower() != "connected":
         info["ssid"] = ""
     return info
+
+
+def wifi_route():
+    """(iface, myip, gw) of the connected Wi-Fi adapter.
+
+    The system default route is not reliable for local Wi-Fi work: a VPN or
+    tunnel adapter (Cloudflare WARP, WireGuard, etc.) can own the route to
+    8.8.8.8, and its gateway never answers ARP. This resolves the wireless
+    adapter by name/GUID and reads that adapter's own gateway from the route
+    table. Returns None when no wireless adapter is connected."""
+    wifi = connected_wifi()
+    if wifi.get("state", "").lower() != "connected" or not wifi.get("ssid"):
+        return None
+    name = (wifi.get("name") or "").strip().lower()
+    guid = (wifi.get("guid") or "").strip().strip("{}").lower()
+    if not name and not guid:
+        return None
+    iface = None
+    myip = ""
+    try:
+        interfaces = conf.ifaces
+    except Exception:
+        interfaces = {}
+    for key, itf in interfaces.items():
+        k = str(key).lower()
+        nm = str(getattr(itf, "name", "") or "").strip().lower()
+        if (guid and guid in k) or (name and nm == name):
+            iface = key
+            myip = str(getattr(itf, "ip", "") or "")
+            break
+    if not iface:
+        return None
+    gw = ""
+    try:
+        for dst, msk, g, ifc, addr, metric in conf.route.routes:
+            if (dst == 0 and msk == 0 and g and g != "0.0.0.0"
+                    and str(ifc).lower() == str(iface).lower()):
+                gw = g
+                if not myip:
+                    myip = str(addr or "")
+                break
+    except Exception:
+        gw = ""
+    if not gw:
+        return None
+    return iface, myip, gw
 
 
 def _ll_from_mac(mac):
@@ -445,6 +499,35 @@ def _arp_cache():
     return res
 
 
+def _is_admin():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def _gw_mac(iface, gw, tries=2, timeout=1.3):
+    """MAC of the gateway: ARP probe with retries, then the OS ARP cache
+    (pinging the gateway first so the OS itself resolves and caches it)."""
+    for _ in range(tries):
+        try:
+            ans = srp1(Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=gw),
+                       iface=iface, timeout=timeout, verbose=0)
+            if ans and ans.hwsrc:
+                return ans.hwsrc.lower()
+        except Exception:
+            break
+    mac = _arp_cache().get(str(gw))
+    if mac:
+        return mac
+    try:
+        subprocess.run(["ping", "-n", "1", "-w", "600", str(gw)],
+                       capture_output=True, timeout=4, errors="ignore")
+    except Exception:
+        pass
+    return _arp_cache().get(str(gw))
+
+
 def _v6_poke():
     """Ping the IPv6 all-nodes multicast so neighbours answer, then refresh table."""
     try:
@@ -500,7 +583,7 @@ def deep_scan_local():
     """
     out = {"hosts": [], "gateway": None, "prefix": None, "my_v6": None}
     try:
-        iface, myip, gw = conf.route.route("8.8.8.8")
+        iface, myip, gw = wifi_route() or conf.route.route("8.8.8.8")
         subnet = str(ipaddress.ip_network(myip + "/24", strict=False))
         ans, _ = srp(Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=subnet),
                      iface=iface, timeout=2, verbose=0)
@@ -619,7 +702,11 @@ def detect_network():
     res = {"ok": False, "ssid": None, "gateway": None, "gateway_v6": None,
            "gateway_v6_global": None, "subnet": None, "name": None, "wifi": {}}
     try:
-        iface, myip, gw = conf.route.route("8.8.8.8")
+        route = wifi_route()
+        if route:
+            iface, myip, gw = route
+        else:
+            iface, myip, gw = conf.route.route("8.8.8.8")
     except Exception:
         return res
     if not gw or gw == myip:
@@ -634,16 +721,9 @@ def detect_network():
     res["wifi"] = wifi
     res["ssid"] = wifi.get("ssid") or None
 
-    gwmac = None
-    try:
-        ans = srp1(Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=gw),
-                   iface=iface, timeout=1.6, verbose=0)
-        if ans and ans.hwsrc:
-            gwmac = ans.hwsrc.lower()
-            res["gateway_v6"] = _ll_from_mac(gwmac)
-    except Exception:
-        pass
+    gwmac = _gw_mac(iface, gw, tries=1, timeout=1.4)
     if gwmac:
+        res["gateway_v6"] = _ll_from_mac(gwmac)
         v6map = _ipv6_neighbors()
         for a in v6map.get(gwmac, []):
             if not a.lower().startswith("fe80"):
@@ -883,7 +963,11 @@ class Engine:
                 return {"ok": False, "error": "target is not an IPv6 address"}
 
             try:
-                iface, myip, gw = conf.route.route("8.8.8.8")
+                route = wifi_route() if kind == "wifi" else None
+                if route:
+                    iface, myip, gw = route
+                else:
+                    iface, myip, gw = conf.route.route("8.8.8.8")
             except Exception:
                 return {"ok": False, "error": "network unavailable"}
 
@@ -917,13 +1001,14 @@ class Engine:
             if kind == "wifi":
                 try:
                     mymac = get_if_hwaddr(iface)
-                    ans = srp1(Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=gw),
-                               iface=iface, timeout=2, verbose=0)
-                    gwmac = ans.hwsrc if ans else None
                 except Exception:
-                    gwmac = None
+                    mymac = None
+                if not mymac:
+                    return {"ok": False, "error": "cannot read adapter MAC - run as administrator"}
+                gwmac = _gw_mac(iface, gw)
                 if not gwmac:
-                    return {"ok": False, "error": "gateway unreachable"}
+                    hint = "" if _is_admin() else " - run as administrator"
+                    return {"ok": False, "error": "gateway unreachable (%s)%s" % (gw, hint)}
                 self._net = {"iface": iface, "myip": myip, "gw": gw,
                              "mymac": mymac, "gwmac": gwmac}
 
@@ -2122,14 +2207,13 @@ else:
 
 
 def _gw_target(family):
-    iface, myip, gw = conf.route.route("8.8.8.8")
+    iface, myip, gw = wifi_route() or conf.route.route("8.8.8.8")
     if family == "ipv4":
         return gw
-    ans = srp1(Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=gw),
-               iface=iface, timeout=2, verbose=0)
-    if not ans:
+    mac = _gw_mac(iface, gw)
+    if not mac:
         raise RuntimeError("gateway unreachable")
-    return _ll_from_mac(ans.hwsrc)
+    return _ll_from_mac(mac)
 
 
 class App:
